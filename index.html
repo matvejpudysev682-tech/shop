@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Меню и заказ</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        :root {
+            --bg-color: var(--tg-theme-bg-color, #ffffff);
+            --secondary-bg: var(--tg-theme-secondary-bg-color, #f4f4f5);
+            --text-color: var(--tg-theme-text-color, #18181b);
+            --hint-color: var(--tg-theme-hint-color, #71717a);
+            --btn-color: var(--tg-theme-button-color, #2563eb);
+            --btn-text: var(--tg-theme-button-text-color, #ffffff);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 16px;
+            padding-bottom: 90px;
+        }
+
+        .header {
+            margin-bottom: 16px;
+        }
+
+        .header h1 {
+            font-size: 22px;
+            margin: 0 0 4px 0;
+        }
+
+        .header p {
+            font-size: 14px;
+            color: var(--hint-color);
+            margin: 0;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .card {
+            background-color: var(--secondary-bg);
+            border-radius: 16px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .emoji-img {
+            font-size: 42px;
+            text-align: center;
+            padding: 12px 0;
+        }
+
+        .title {
+            font-weight: 600;
+            font-size: 15px;
+            margin-bottom: 4px;
+        }
+
+        .price {
+            font-size: 14px;
+            color: var(--hint-color);
+            margin-bottom: 10px;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        button {
+            background-color: var(--btn-color);
+            color: var(--btn-text);
+            border: none;
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+        }
+
+        button:active {
+            opacity: 0.85;
+        }
+
+        .counter {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            background: var(--bg-color);
+            border-radius: 10px;
+            padding: 2px;
+        }
+
+        .counter button {
+            width: 32px;
+            padding: 6px 0;
+        }
+
+        .phone-box {
+            margin-top: 20px;
+            background: var(--secondary-bg);
+            padding: 12px;
+            border-radius: 14px;
+        }
+
+        .phone-box label {
+            display: block;
+            font-size: 13px;
+            color: var(--hint-color);
+            margin-bottom: 6px;
+        }
+
+        .phone-box input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid rgba(128,128,128,0.2);
+            background: var(--bg-color);
+            color: var(--text-color);
+            font-size: 15px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>☕ Кофейня & Пекарня</h1>
+        <p>Выберите позиции для предзаказа</p>
+    </div>
+
+    <div class="grid" id="catalog"></div>
+
+    <div class="phone-box">
+        <label for="phone">Ваш телефон или комментарий к заказу:</label>
+        <input type="text" id="phone" placeholder="+7 (999) 000-00-00, к 14:30">
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // Раскрываем на весь экран
+
+        // Список товаров (легко менять под любой бизнес)
+        const products = [
+            { id: 1, name: "Капучино 300 мл", price: 220, icon: "☕" },
+            { id: 2, name: "Раф Ванильный", price: 270, icon: "🥛" },
+            { id: 3, name: "Круассан с миндалём", price: 190, icon: "🥐" },
+            { id: 4, name: "Сырники со сметаной", price: 290, icon: "🥞" },
+            { id: 5, name: "Матча Латте", price: 260, icon: "🍵" },
+            { id: 6, name: "Чизкейк Нью-Йорк", price: 310, icon: "🍰" }
+        ];
+
+        const cart = {};
+
+        function renderCatalog() {
+            const container = document.getElementById("catalog");
+            container.innerHTML = "";
+
+            products.forEach(item => {
+                const count = cart[item.id] || 0;
+                const card = document.createElement("div");
+                card.className = "card";
+
+                let actionHtml = `<button onclick="changeQty(${item.id}, 1)">Добавить</button>`;
+                if (count > 0) {
+                    actionHtml = `
+                        <div class="counter">
+                            <button onclick="changeQty(${item.id}, -1)">−</button>
+                            <span><b>${count}</b></span>
+                            <button onclick="changeQty(${item.id}, 1)">+</button>
+                        </div>
+                    `;
+                }
+
+                card.innerHTML = `
+                    <div>
+                        <div class="emoji-img">${item.icon}</div>
+                        <div class="title">${item.name}</div>
+                        <div class="price">${item.price} ₽</div>
+                    </div>
+                    <div class="controls">${actionHtml}</div>
+                `;
+                container.appendChild(card);
+            });
+
+            updateMainButton();
+        }
+
+        function changeQty(id, delta) {
+            cart[id] = (cart[id] || 0) + delta;
+            if (cart[id] <= 0) delete cart[id];
+            tg.HapticFeedback.impactOccurred('light'); // Лёгкая вибрация при нажатии
+            renderCatalog();
+        }
+
+        function updateMainButton() {
+            let total = 0;
+            for (const [id, qty] of Object.entries(cart)) {
+                const product = products.find(p => p.id == id);
+                total += product.price * qty;
+            }
+
+            if (total > 0) {
+                tg.MainButton.setText(`Оформить заказ • ${total} ₽`);
+                tg.MainButton.show();
+            } else {
+                tg.MainButton.hide();
+            }
+        }
+
+        // Отправка данных обратно в бота при нажатии главной кнопки Telegram
+        tg.MainButton.onClick(() => {
+            const items = [];
+            let total = 0;
+
+            for (const [id, qty] of Object.entries(cart)) {
+                const product = products.find(p => p.id == id);
+                items.push({ name: product.name, qty: qty, sum: product.price * qty });
+                total += product.price * qty;
+            }
+
+            const payload = {
+                items: items,
+                total: total,
+                contact: document.getElementById("phone").value || "Не указан"
+            };
+
+            tg.sendData(JSON.stringify(payload));
+        });
+
+        renderCatalog();
+    </script>
+</body>
+</html>
